@@ -37,25 +37,7 @@ The matching core is intentionally single-threaded; the event producer/consumer 
 
 ## Architecture
 
-```text
-Market Event Producer
-        |
-        v
-   SPSC Queue
-        |
-        v
-Market Event Consumer
-        |
-        v
-  MatchingEngine
-        |
-        +----> Bid Book
-        |
-        +----> Ask Book
-        |
-        v
-      Trades
-```
+![Matching engine architecture: producer and consumer around the bounded SPSC queue, with a deterministic single-threaded order book](docs/architecture.svg)
 
 The matching engine itself is intentionally single-threaded. A bounded
 single-producer/single-consumer queue connects the simulated market-event
@@ -152,7 +134,9 @@ CI throughput numbers are measurements from a shared GitHub-hosted runner,
 not guaranteed performance on another machine. Workloads with high run-to-run
 variation should be treated as directional evidence, not a stable performance
 claim. Compare results only with the same build mode, workload, compiler, and
-machine context.
+machine context. The latest successful [default-branch CI run](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/runs/41742270868)
+also ran Release tests, Debug sanitizers, a cancellation-heavy smoke workload,
+and the multi-workload benchmark artifact.
 
 ## Design notes
 
