@@ -134,7 +134,7 @@ CI throughput numbers are measurements from a shared GitHub-hosted runner,
 not guaranteed performance on another machine. Workloads with high run-to-run
 variation should be treated as directional evidence, not a stable performance
 claim. Compare results only with the same build mode, workload, compiler, and
-machine context. The latest successful [default-branch CI run](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/runs/41742270868)
+machine context. The latest successful [default-branch CI run](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/runs/47817401993)
 also ran Release tests, Debug sanitizers, a cancellation-heavy smoke workload,
 and the multi-workload benchmark artifact.
 
@@ -186,3 +186,7 @@ This is a learning project, not production exchange infrastructure. It does
 not implement production-grade networking, persistence, risk controls,
 sequence recovery, market-data protocols, hardware timestamping, NUMA
 placement, or kernel bypass.
+
+## CI evidence
+
+The [latest recorded successful C++20 CI run](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/runs/47817401993) is dated 2026-12-07. The repository also contains a checked-in architecture diagram and reproducible demo, unit-test, and benchmark commands. Benchmark results are machine-specific and are described separately above; this CI run is automated build/test evidence, not a latency guarantee.
