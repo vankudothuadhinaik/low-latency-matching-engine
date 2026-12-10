@@ -6,6 +6,10 @@
 
 A **C++20 limit order book and matching engine** with price-time priority, a bounded lock-free SPSC event pipeline and a reproducible benchmark suite. It is an educational project built to explore how exchange-style matching, deterministic execution and low-latency design fit together.
 
+## Live demo
+
+**[Try the order book in your browser](https://vankudothuadhinaik.github.io/low-latency-matching-engine/)**: submit limit orders, watch price-time priority fills, click a price level to see its queue and cancel orders. The page runs a JavaScript port of the matching core; `node tools/parity.mjs` (also run in CI) replays 16,000 seeded random commands through the port and the real C++ engine and requires identical trades and final book. Source: [`site/`](site/).
+
 ## Highlights
 
 - **Price-time priority matching** with full and partial fills and order cancellation.

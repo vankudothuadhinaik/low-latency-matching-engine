@@ -21,6 +21,8 @@ jobs:
         run: ./build/engine_benchmark 20000 1 100 cancellation-heavy
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Browser demo parity with the C++ engine
+        run: node tools/parity.mjs
 
   sanitizers:
     runs-on: ubuntu-latest
