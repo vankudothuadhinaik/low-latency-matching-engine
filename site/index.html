@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limit order book demo · low-latency-matching-engine</title>
+<meta name="description" content="Interactive price-time priority limit order book, a port of a C++20 matching engine.">
+<style>
+  :root { --bg:#0f1419; --panel:#171d25; --line:#2a323d; --text:#e6e9ee; --mute:#8b95a3; --buy:#2ea66b; --sell:#e05a5a; --accent:#5aa0ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 10px; }
+  p.lead { color:var(--mute); margin:0 0 20px; max-width:70ch; } a { color:var(--accent); }
+  .grid { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; } @media (max-width:800px){ .grid{grid-template-columns:1fr;} }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; }
+  form { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; align-items:end; }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--mute); gap:3px; }
+  input, select { background:#0f1419; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 8px; font:inherit; width:100%; }
+  button { background:var(--accent); color:#06121f; border:0; border-radius:6px; padding:8px 12px; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  button.ghost:hover { border-color:var(--accent); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th { text-align:right; font-weight:500; color:var(--mute); font-size:12px; padding:2px 6px; } th:first-child,td:first-child{text-align:left;}
+  td { text-align:right; padding:3px 6px; position:relative; }
+  td .bar { position:absolute; inset:2px 0 2px auto; opacity:.22; z-index:0; } td span { position:relative; z-index:1; }
+  tr.level { cursor:pointer; } tr.level:hover { background:#1e2630; }
+  .ask td:first-child { color:var(--sell); } .bid td:first-child { color:var(--buy); }
+  .spread { text-align:center; color:var(--mute); padding:6px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin:4px 0; font-size:13px; }
+  .queue { margin-top:10px; font-size:13px; color:var(--mute); min-height:3.2em; }
+  .chip { display:inline-block; background:#0f1419; border:1px solid var(--line); border-radius:4px; padding:1px 6px; margin:2px 3px 2px 0; color:var(--text); }
+  .chip button { all:unset; cursor:pointer; color:var(--sell); margin-left:6px; }
+  #tape { max-height:260px; overflow:auto; font-size:13px; font-variant-numeric:tabular-nums; }
+  #tape div { padding:2px 0; border-bottom:1px solid #1d242d; } .msg { min-height:1.5em; color:var(--mute); margin-top:8px; font-size:13px; }
+  footer { margin-top:24px; color:var(--mute); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Limit order book demo</h1>
+  <p class="lead">Submit buy and sell limit orders and watch <strong>price-time priority</strong> matching: best price first, and at the same price the earliest order first. This page runs a JavaScript port of the C++20 engine in
+  <a href="https://github.com/vankudothuadhinaik/low-latency-matching-engine">low-latency-matching-engine</a>. CI replays random order flow through both and requires identical trades.</p>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Order book</h2>
+      <table id="book"><thead><tr><th>Price</th><th>Size</th><th>Orders</th></tr></thead><tbody id="asks"></tbody></table>
+      <div class="spread" id="spread"></div>
+      <table><tbody id="bids"></tbody></table>
+      <div class="queue" id="queue">Click a price level to see its queue (first in line is filled first).</div>
+    </section>
+
+    <section>
+      <div class="panel">
+        <h2>New limit order</h2>
+        <form id="form">
+          <label>Side<select id="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+          <label>Price<input id="price" type="number" step="0.01" min="0.01" value="100.00" required></label>
+          <label>Quantity<input id="qty" type="number" step="1" min="1" value="5" required></label>
+          <button type="submit" style="grid-column:1/-1">Submit order</button>
+        </form>
+        <div class="row">
+          <button class="ghost" id="seed">Seed a book</button>
+          <button class="ghost" id="sweep">Sweep the asks</button>
+          <button class="ghost" id="random">Random flow ×20</button>
+          <button class="ghost" id="reset">Reset</button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h2>Trades</h2>
+        <div id="tape"><div style="color:var(--mute)">No trades yet.</div></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>Prices are integer ticks (0.01) as in the C++ engine. Orders that cross trade immediately; any remainder rests. Order IDs are never reused. Source: <a href="https://github.com/vankudothuadhinaik/low-latency-matching-engine/tree/main/site">site/</a>. Educational project, not a trading system.</footer>
+</main>
+<script src="engine.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let engine, nextId, selected, tradeCount;
+  const fmt = (ticks) => (ticks / 100).toFixed(2);
+
+  function reset() { engine = new HftEngine.MatchingEngine(); nextId = 1; selected = null; tradeCount = 0;
+    $("tape").innerHTML = '<div style="color:var(--mute)">No trades yet.</div>'; $("msg").textContent = ""; render(); }
+
+  function submit(side, ticks, qty) {
+    const id = nextId++;
+    const trades = engine.submitLimitOrder(id, side, ticks, qty);
+    if (trades.length) {
+      if (!tradeCount) $("tape").innerHTML = "";
+      for (const t of trades) { tradeCount++;
+        const d = document.createElement("div");
+        d.textContent = `#${t.aggressive} ${side === "buy" ? "bought from" : "sold to"} #${t.resting}: ${t.quantity} @ ${fmt(t.price)}`;
+        $("tape").prepend(d); }
+    }
+    const filled = trades.reduce((n, t) => n + t.quantity, 0);
+    const rests = engine.orders.has(id);
+    $("msg").textContent = `Order #${id}: ${filled ? `filled ${filled} of ${qty}` : "no match"}${rests ? `, ${qty - filled} resting` : ""}.`;
+    render();
+    return id;
+  }
+
+  function levelRows(side, cls) {
+    const depth = engine.depth(side), max = Math.max(1, ...depth.map((d) => d[1]));
+    const rows = side === "sell" ? depth.slice(0, 8).reverse() : depth.slice(0, 8);
+    return rows.map(([p, q, n]) => `<tr class="level ${cls}" data-side="${side}" data-price="${p}"><td>${fmt(p)}</td>
+      <td><div class="bar" style="width:${(q / max) * 100}%;background:var(--${side === "sell" ? "sell" : "buy"})"></div><span>${q}</span></td><td>${n}</td></tr>`).join("")
+      || `<tr><td colspan="3" style="color:var(--mute)">empty</td></tr>`;
+  }
+
+  function render() {
+    $("asks").innerHTML = levelRows("sell", "ask"); $("bids").innerHTML = levelRows("buy", "bid");
+    const b = engine.bestBid(), a = engine.bestAsk();
+    $("spread").textContent = b && a ? `spread ${fmt(a - b)} · bid ${fmt(b)} / ask ${fmt(a)}` : "one-sided book";
+    const q = $("queue");
+    if (selected && engine.levels[selected.side].has(selected.price)) {
+      const chips = engine.queue(selected.side, selected.price).map((o, i) =>
+        `<span class="chip">${i + 1}. #${o.id} · ${o.remaining}<button data-cancel="${o.id}" title="Cancel order">✕</button></span>`).join("");
+      q.innerHTML = `Queue at ${fmt(selected.price)} (${selected.side === "buy" ? "bids" : "asks"}), front first:<br>${chips}`;
+    } else { selected = null; q.textContent = "Click a price level to see its queue (first in line is filled first)."; }
+  }
+
+  $("form").addEventListener("submit", (e) => { e.preventDefault();
+    const ticks = Math.round(parseFloat($("price").value) * 100), qty = parseInt($("qty").value, 10);
+    if (!(ticks > 0) || !(qty > 0)) { $("msg").textContent = "Enter a positive price and quantity."; return; }
+    submit($("side").value, ticks, qty); });
+  $("seed").addEventListener("click", () => { reset();
+    [[101,4],[101,6],[102,8],[103,5],[104,10]].forEach(([p,q]) => submit("sell", p*100, q));
+    [[100,5],[100,7],[99,9],[98,6],[97,12]].forEach(([p,q]) => submit("buy", p*100, q));
+    $("msg").textContent = "Seeded: two orders share each of the best levels, so you can see time priority."; });
+  $("sweep").addEventListener("click", () => { const total = engine.depth("sell").reduce((n, d) => n + d[1], 0);
+    if (!total) { $("msg").textContent = "No asks to sweep. Seed a book first."; return; }
+    submit("buy", 200 * 100, Math.ceil(total / 2)); });
+  $("random").addEventListener("click", () => { const mid = engine.bestBid() && engine.bestAsk() ? Math.round((engine.bestBid() + engine.bestAsk()) / 2) : 10000;
+    for (let i = 0; i < 20; i++) submit(Math.random() < 0.5 ? "buy" : "sell", Math.max(1, mid + Math.floor(Math.random() * 7) - 3), 1 + Math.floor(Math.random() * 9));
+    $("msg").textContent = "Submitted 20 random orders near the mid price."; });
+  $("reset").addEventListener("click", reset);
+  document.addEventListener("click", (e) => {
+    const row = e.target.closest("tr.level"); const c = e.target.closest("[data-cancel]");
+    if (c) { engine.cancel(Number(c.dataset.cancel)); $("msg").textContent = `Cancelled order #${c.dataset.cancel}.`; render(); }
+    else if (row) { selected = { side: row.dataset.side, price: Number(row.dataset.price) }; render(); }
+  });
+  $("seed").click();
+})();
+</script>
+</body>
+</html>
