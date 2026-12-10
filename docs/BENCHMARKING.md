@@ -45,3 +45,8 @@ Use `engine_benchmark 1000000 5 100 skewed-price` to stress an asymmetric price 
 Every push and pull request also runs a dedicated Release benchmark job on a GitHub-hosted Ubuntu runner. It executes all five workloads with 200,000 measured submissions, three throughput runs per workload, and a 1-in-100 sampled latency interval. The job uploads `benchmark-results.txt` with the commit SHA, runner OS/CPU details, compiler version, commands, and raw output as a 30-day workflow artifact.
 
 These numbers are useful for reproducible comparisons on that runner class, not as a guarantee of performance on another machine. Compare artifacts only when compiler, workload, run count, order count, and sampling interval match. For a local hardware claim, run the same commands on the target system and record its metadata.
+
+
+## CI run history
+
+The [latest recorded successful C++20 CI run](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/runs/47817401993) is dated 2026-12-07. The repository also contains a checked-in architecture diagram and reproducible demo, unit-test, and benchmark commands. Benchmark results are machine-specific and are described separately above; this CI run is automated build/test evidence, not a latency guarantee.

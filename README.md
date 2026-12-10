@@ -1,56 +1,23 @@
-[![C++20 CI](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/workflows/ci.yml)
-
 # Low-Latency Limit Order Book & Matching Engine
 
-A C++20 educational trading-engine project designed around HFT-style order
-matching, deterministic execution, concurrency, and low-latency systems concepts.
+[![C++20 CI](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)
 
-## Features
+A **C++20 limit order book and matching engine** with price-time priority, a bounded lock-free SPSC event pipeline and a reproducible benchmark suite. It is an educational project built to explore how exchange-style matching, deterministic execution and low-latency design fit together.
 
-- Limit orders
-- Bid/ask order books
-- Price-time priority
-- Full and partial fills
-- Order cancellation
-- Order-ID lookup using `std::unordered_map`
-- Fixed-point integer prices
-- Reusable order object pool
-- Unit tests
-- Bounded lock-free SPSC queue
-- Producer/consumer market-event pipeline
-- Multi-run throughput benchmark
-- CMake build
+## Highlights
 
-## Toolchain
+- **Price-time priority matching** with full and partial fills and order cancellation.
+- **Fixed-point integer prices** (ticks), so there are no floating-point comparison bugs.
+- **Fast cancellation:** an order-ID hash index and stored queue positions remove a resting order from its price-level FIFO without scanning the queue (price levels live in a `std::map`, so locating a level is O(log levels)).
+- **Reusable order object pool** to avoid per-order allocation.
+- **Bounded lock-free SPSC queue** separating the market-event producer from the single-threaded, deterministic matching core.
+- **Verified in CI:** Release tests, a Debug build under AddressSanitizer and UndefinedBehaviorSanitizer, and a multi-workload benchmark with raw artifacts.
 
-| Area | Tools |
-|---|---|
-| Language | C++20 |
-| Build system | CMake 3.16+ |
-| Compiler | C++20-compatible GCC or Clang |
-| Concurrency | Bounded single-producer/single-consumer (SPSC) queue |
-| Correctness checks | Unit tests, Debug build, AddressSanitizer, UndefinedBehaviorSanitizer |
-| Performance analysis | Multi-run engine and event-pipeline benchmarks |
-| Automation | GitHub Actions |
+## Quick start
 
-The matching core is intentionally single-threaded; the event producer/consumer boundary is where the bounded SPSC queue is used. Benchmark figures are workload- and machine-dependent and should always be read alongside the documented compiler, build mode, and runner context.
-
-## Architecture
-
-![Matching engine architecture: producer and consumer around the bounded SPSC queue, with a deterministic single-threaded order book](docs/architecture.svg)
-
-The matching engine itself is intentionally single-threaded. A bounded
-single-producer/single-consumer queue connects the simulated market-event
-producer and consumer. This separates the event transport path from the
-deterministic matching logic while keeping the core engine simple.
-
-## Build
-
-### Linux / macOS
-
-Requirements:
-- C++20 compiler
-- CMake 3.16+
+Requirements: a C++20 compiler (GCC or Clang) and CMake 3.16+.
 
 ```bash
 git clone https://github.com/vankudothuadhinaik/low-latency-matching-engine.git
@@ -58,15 +25,19 @@ cd low-latency-matching-engine
 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-```
-
-## Run demo
-
-```bash
 ./build/exchange_demo
 ```
 
-## Run tests
+The demo rests a sell order, crosses it with a smaller buy, rests a non-crossing buy and cancels it:
+
+```text
+Trade: aggressive=2 resting=1 price=100 quantity=3
+Best bid: 99
+Best ask: 100
+Cancel order 3: success
+```
+
+### Run tests
 
 ```bash
 ctest --test-dir build --output-on-failure
@@ -78,7 +49,16 @@ The test suite covers matching behavior, partial fills, cancellation,
 order-book operations, the SPSC queue, and concurrent producer/consumer
 correctness.
 
-## Run benchmark
+## Architecture
+
+![Matching engine architecture: producer and consumer around the bounded SPSC queue, with a deterministic single-threaded order book](docs/architecture.svg)
+
+The matching engine itself is intentionally single-threaded. A bounded
+single-producer/single-consumer queue connects the simulated market-event
+producer and consumer. This separates the event transport path from the
+deterministic matching logic while keeping the core engine simple.
+
+## Benchmarks
 
 ### Matching engine benchmark
 
@@ -121,7 +101,7 @@ operating system, background load, and machine configuration. The throughput
 figure is an aggregate pipeline measurement, not a per-order latency
 distribution or a p50/p95/p99 latency measurement.
 
-## Benchmark evidence and interpretation
+### Benchmark evidence and interpretation
 
 The CI workflow runs several workload shapes, including mixed, marketable,
 non-crossing, skewed-price, and cancellation-heavy traffic. It records raw
@@ -137,6 +117,8 @@ claim. Compare results only with the same build mode, workload, compiler, and
 machine context. The latest successful [default-branch CI run](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/runs/47817401993)
 also ran Release tests, Debug sanitizers, a cancellation-heavy smoke workload,
 and the multi-workload benchmark artifact.
+
+See [docs/BENCHMARKING.md](docs/BENCHMARKING.md) for the methodology and the CI run history.
 
 ## Design notes
 
@@ -180,13 +162,17 @@ and dynamic allocation in its push/pop operations. One slot distinguishes full
 from empty, so a declared storage capacity of `N` provides `N - 1` usable items;
 capacities below two are rejected at compile time.
 
-### Important limitation
+## Limitations
 
 This is a learning project, not production exchange infrastructure. It does
 not implement production-grade networking, persistence, risk controls,
 sequence recovery, market-data protocols, hardware timestamping, NUMA
 placement, or kernel bypass.
 
-## CI evidence
+## Contributing
 
-The [latest recorded successful C++20 CI run](https://github.com/vankudothuadhinaik/low-latency-matching-engine/actions/runs/47817401993) is dated 2026-12-07. The repository also contains a checked-in architecture diagram and reproducible demo, unit-test, and benchmark commands. Benchmark results are machine-specific and are described separately above; this CI run is automated build/test evidence, not a latency guarantee.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
